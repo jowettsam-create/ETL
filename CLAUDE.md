@@ -127,6 +127,9 @@ in the sidebar for that session only. Set `APP_PASSWORD` whenever others reach i
 - REDCap is always reached **directly**: `bypass_proxy_for()` adds its host to `NO_PROXY` (inherited by the engine
   subprocess). With `HTTPS_PROXY` set, the NSW Health proxy answers REDCap with a bare "403 Forbidden" page.
   `REDCAP_USE_PROXY=1` turns this off.
+- **Manual import mode:** if REDCap's web server refuses the API with a bare HTML 403 (`redcap_blocked()`), Daily run
+  switches to building the file only (user enters next record ID + start day) and shows Data Import Tool steps.
+  `REDCAP_MANUAL=1` starts in that mode. REDCap blocks cloud servers (Streamlit Cloud, Oracle Sydney).
 - Never use `st.stop()` inside a tab — it stops the whole script and hides the other tabs.
 - "Now" is NSW time (`Australia/Sydney`) regardless of the server's timezone.
 - **Streamlit Community Cloud doesn't work**: REDCap rejects its (US) servers. `on_streamlit_cloud()` still makes
@@ -157,7 +160,10 @@ Written next to `--out` (GUIs: next to the `.exe`, or `Documents\GoodSAM_ETL` if
 
 - GoodSAM: `https://goodsamgateway.org/reporting/`; OAuth token at `/oauth/token`
   (override with `GOODSAM_OAUTH_TOKEN_URL`); directory URL override `GOODSAM_RESPONDER_DIR_URL`.
-- **OAuth token failures are deliberately not retried** — repeated failures block the IP for 4 h.
+- **OAuth token failures are deliberately not retried** — repeated failures block the IP for 4 h. The web app
+  also pauses GoodSAM steps for 10 min after a 401/`invalid_client` (lock file in the temp dir, shared by all
+  sessions). `check_goodsam_login()` = one-shot login test (sidebar → Connection check → Test GoodSAM login).
+- `GOODSAM_REPORTING_URL` overrides the reporting base URL (used for testing against a fake server).
 - GoodSAM calls use `ssl=False` (cert verification off; TLS still used).
 - `truststore` is injected at import so `requests` uses the Windows certificate store.
 - Proxy: the GoodSAM fetch tries, in order, `GOODSAM_PROXY` → env/IE proxy → WinHTTP proxy

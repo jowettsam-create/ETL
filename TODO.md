@@ -23,9 +23,16 @@
 
 - [ ] **Interim hosting on Oracle Cloud Always Free (Sydney)** – ngrok is blocked by Zscaler on work PCs.
   - Files and click-by-click guide: `deploy/oracle/README.md`; server install: `sudo bash setup.sh`.
-  - [ ] Create account (home region Sydney/Melbourne), VM, open ports 80/443, run setup.sh.
-  - [ ] Connection check from the server: does REDCap accept Oracle's Australian IP?
-  - [ ] Test from a work PC: does Zscaler allow the `*.sslip.io` address? If not, try a proper domain name.
+  - [x] Set up 22–30 Nov 2026: Sydney, VM.Standard.E2.1.Micro (A1 had no capacity), Ubuntu 24.04,
+        public IP 137.23.28.209 → **https://137-23-28-209.sslip.io**. Work PCs can open it (Zscaler allows it).
+  - Connection check from the server: **GoodSAM ✅, REDCap ❌** (bare 403 from REDCap's web server).
+    REDCap blocks cloud servers in general (Streamlit Cloud US and Oracle Sydney), not just overseas ones.
+  - Until then the app auto-switches to **manual import mode** (app 2026.11.30-1): build on the server,
+    import via REDCap's Data Import Tool (DD/MM/YYYY; check "Existing records" = 0).
+  - [ ] Ask the REDCap admins to allow API access from **137.23.28.209** (email text drafted in chat 30 Nov).
+        Consider making the IP **Reserved** first so it can never change.
+  - [ ] If the Data Import Tool rejects a column name, map/drop it (API uploads filter unknown fields; the
+        manual import doesn't).
 
 - [ ] **Self-hosted website on a Raspberry Pi (free, permanent fix for "go to a website and upload").**
   - Sam has an old Pi at home – continue this when home. Check the model (Pi 3 may be slow; 64-bit OS needed for pandas wheels).
@@ -91,8 +98,19 @@
         as before. Labels now read "Username / Client ID" and "Password / Secret". Basic auth still works.
         Token failures are NOT retried (repeated failures block the IP for 4 h). Tested against a local fake server
         (OAuth, gsk_ auto-detect, Basic, bad secret, missing scope); not yet tested against real GoodSAM.
-  - [ ] Test with the real client, then switch the saved credentials on each computer.
-  - [ ] Client expires (default 12 months) – note the expiry date; admins get an email a week before.
+  - [x] 30 Nov 2026 (app 2026.11.30-2): **🔧 Connection check → Test GoodSAM login** makes one login attempt
+        (API client: gets a token and shows its scopes; legacy: 1-second request, data discarded). Tested
+        against a fake GoodSAM for both login types, right and wrong credentials, plus a full build.
+  - [x] After GoodSAM rejects a login (401 / invalid_client) the app pauses GoodSAM steps for 10 min for
+        every session on that server, so repeated clicks can't trigger the 4-hour IP block.
+  - [x] Replaced deprecated `aiohttp.BasicAuth` with a plain Authorization header (same behaviour).
+  - [ ] Get the real API client from a GoodSAM admin → put client ID in Username and `gsk_…` secret in
+        Password → **Test GoodSAM login** → check the scopes include `reporting:read responders:read`.
+  - [ ] Then switch the saved credentials: PC `%USERPROFILE%\.streamlit\secrets.toml`; Oracle server
+        `sudo rm /etc/goodsam/goodsam.env && sudo bash setup.sh`; desktop GUIs via Save Login.
+  - [x] API client **"GoodSAM to Redcap ETL"** created 30 Nov 2026 (Reporting: Read, Responders: Read, rest None),
+        **expires ~30 Nov 2028 (24 months)**. Admins get an email a week before. Renew/rotate before then:
+        the old secret keeps working for 24 h after rotation.
         Secret rotation: old secret works for 24 h.
   - Already fine: TLS 1.2/1.3 (`ssl=False` only skips cert checks); code doesn't use `dev.goodsamgateway`.
 
