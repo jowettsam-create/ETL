@@ -88,7 +88,7 @@
 - [ ] **Switch GoodSAM login to an OAuth 2.0 API client** (GoodSAM release email, 17 Nov 2026). Do alongside the proxy fix
       and ship in the same release.
   - Legacy username/password still works for now, but GoodSAM recommends one API client per system.
-  - [ ] Ask a GoodSAM system admin to create a client: Manage → Integrations → API. Access: **Read** on
+  - [x] Create a client (Sam, as GoodSAM admin): Manage → Integrations → API. Access: **Read** on
         **Reporting** and **Responders**, None on everything else. Save the secret immediately (shown once).
   - [x] Got the OAuth docs: `POST /oauth/token`, `grant_type=client_credentials`, client id/secret as Basic,
         returns `gsat_...` Bearer token valid 1 h. Scopes needed: `reporting:read`, `responders:read`.
@@ -114,7 +114,6 @@
   - [x] API client **"GoodSAM to Redcap ETL"** created 30 Nov 2026 (Reporting: Read, Responders: Read, rest None),
         **expires ~30 Nov 2028 (24 months)**. Admins get an email a week before. Renew/rotate before then:
         the old secret keeps working for 24 h after rotation.
-        Secret rotation: old secret works for 24 h.
   - Already fine: TLS 1.2/1.3 (`ssl=False` only skips cert checks); code doesn't use `dev.goodsamgateway`.
 
 ## Next up (after connection issue is sorted)
