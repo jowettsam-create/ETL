@@ -104,10 +104,13 @@
   - [x] After GoodSAM rejects a login (401 / invalid_client) the app pauses GoodSAM steps for 10 min for
         every session on that server, so repeated clicks can't trigger the 4-hour IP block.
   - [x] Replaced deprecated `aiohttp.BasicAuth` with a plain Authorization header (same behaviour).
-  - [ ] Get the real API client from a GoodSAM admin → put client ID in Username and `gsk_…` secret in
-        Password → **Test GoodSAM login** → check the scopes include `reporting:read responders:read`.
-  - [ ] Then switch the saved credentials: PC `%USERPROFILE%\.streamlit\secrets.toml`; Oracle server
-        `sudo rm /etc/goodsam/goodsam.env && sudo bash setup.sh`; desktop GUIs via Save Login.
+  - [x] Tested with the real client on Sam's PC 30 Nov 2026: login accepted, scopes `reporting:read responders:read`,
+        Build only (test) ran normally (no new alerts that day – upload already done).
+  - [x] Sam's PC switched to the API client (`%USERPROFILE%\.streamlit\secrets.toml`).
+  - [ ] Oracle server: `sudo bash /opt/goodsam-etl/deploy/oracle/update.sh`, then
+        `sudo rm /etc/goodsam/goodsam.env && sudo bash setup.sh` with the client ID/secret.
+  - [ ] Desktop GUIs (if still used): client ID in Username, secret in Password → Save Login.
+  - [ ] When nothing uses it any more, ask GoodSAM whether to retire the legacy API username/password.
   - [x] API client **"GoodSAM to Redcap ETL"** created 30 Nov 2026 (Reporting: Read, Responders: Read, rest None),
         **expires ~30 Nov 2028 (24 months)**. Admins get an email a week before. Renew/rotate before then:
         the old secret keeps working for 24 h after rotation.
