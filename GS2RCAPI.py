@@ -214,7 +214,7 @@ if ZoneInfo:
 
 # GoodSAM API endpoints
 # **CHANGE THIS** if GoodSAM changes their API URL structure
-BASE_URL = "https://goodsamgateway.org/reporting/"
+BASE_URL = os.environ.get("GOODSAM_REPORTING_URL", "https://goodsamgateway.org/reporting/")
 
 # Responder directory URL (can be overridden with GOODSAM_RESPONDER_DIR_URL environment variable)
 RESPONDER_DIRECTORY_URL = os.environ.get(
@@ -225,6 +225,13 @@ RESPONDER_DIRECTORY_URL = os.environ.get(
 # OAuth 2.0 token endpoint (client credentials grant) for GoodSAM API clients
 # **CHANGE THIS** if GoodSAM moves the token endpoint
 OAUTH_TOKEN_URL = os.environ.get("GOODSAM_OAUTH_TOKEN_URL", "https://goodsamgateway.org/oauth/token")
+
+
+def _basic_auth_header(user, password):
+    """HTTP Basic "Authorization" header value (replaces aiohttp.BasicAuth, deprecated in aiohttp 4)."""
+    import base64
+    raw = f"{user or ''}:{password or ''}".encode("utf-8")
+    return "Basic " + base64.b64encode(raw).decode("ascii")
 
 
 class GoodSAMAuth:
@@ -239,6 +246,7 @@ class GoodSAMAuth:
         self.client_id = client_id
         self.client_secret = client_secret
         self.token = None
+        self.scopes = None
 
     @property
     def is_oauth(self):
@@ -249,9 +257,9 @@ class GoodSAMAuth:
         if not self.is_oauth or self.token:
             return
         data = {"grant_type": "client_credentials"}
-        auth = aiohttp.BasicAuth(self.client_id, self.client_secret)
         kw = {"proxy": proxy} if proxy else {}
-        async with session.post(OAUTH_TOKEN_URL, data=data, auth=auth, ssl=False, **kw) as resp:
+        auth_header = {"Authorization": _basic_auth_header(self.client_id, self.client_secret)}
+        async with session.post(OAUTH_TOKEN_URL, data=data, headers=auth_header, ssl=False, **kw) as resp:
             text = await resp.text()
             try:
                 body = json.loads(text)
@@ -265,13 +273,14 @@ class GoodSAMAuth:
                             " NOTE: repeated failures block this IP for up to 4 hours, so don't keep retrying.")
                 raise RuntimeError(f"GoodSAM OAuth token request returned {resp.status} {err}{hint} {text[:200]}")
             self.token = body["access_token"]
-            print(f"🔑 GoodSAM API client token obtained (scopes: {body.get('scope', '?')})")
+            self.scopes = body.get("scope")
+            print(f"🔑 GoodSAM API client token obtained (scopes: {self.scopes or '?'})")
 
     def request_kwargs(self):
         """aiohttp request kwargs (auth / headers) for an API call."""
         if self.is_oauth:
             return {"headers": {"Authorization": f"Bearer {self.token}"}}
-        return {"auth": aiohttp.BasicAuth(self.username, self.password)}
+        return {"headers": {"Authorization": _basic_auth_header(self.username, self.password)}}
 
 
 def _merge_request_kwargs(gs_auth, headers=None):
@@ -442,6 +451,34 @@ async def _load_goodsam_data_via(proxy, gs_auth, headers):
             print(f"   ⚠ Responder directory skipped (optional): {directory_json}")
             directory_json = {}  # Directory is optional; proceed without it
         return alerts_json, resps_json, directory_json
+
+
+async def _check_goodsam_login_async(gs_auth):
+    async with aiohttp.ClientSession(trust_env=True) as session:
+        if gs_auth.is_oauth:
+            await gs_auth.ensure_token(session)
+            return f"API client accepted. Token scopes: {gs_auth.scopes or 'not reported'}"
+        # Legacy login: ask for a 1-second window of alerts and throw the reply away.
+        now = datetime.now(SYDNEY_TZ) if SYDNEY_TZ else datetime.now()
+        stamp = now.strftime("%Y-%m-%d %H:%M:%S")
+        headers = {"Accept": "application/json", "startDate": stamp, "endDate": stamp, "datesAreInUtc": "false"}
+        url = BASE_URL.rstrip("/") + "/getAlertsTriggered"
+        async with session.get(url, ssl=False, **_merge_request_kwargs(gs_auth, headers)) as resp:
+            await resp.read()
+            if resp.status == 200:
+                return "Username/password accepted (legacy login)."
+            raise RuntimeError(f"GoodSAM rejected the login: HTTP {resp.status}{_scope_hint(resp.status)}")
+
+
+def check_goodsam_login(username=None, password=None, client_id=None, client_secret=None) -> str:
+    """
+    Make ONE GoodSAM login attempt and report whether it worked. Keeps no data.
+    API client (OAuth): requests a token and reports its scopes.
+    Legacy username/password: requests a 1-second window of alerts and discards it.
+    Raises on failure. Don't call this in a loop: repeated failures block the IP for 4 hours.
+    """
+    gs_auth = make_goodsam_auth(username, password, client_id, client_secret)
+    return asyncio.run(_check_goodsam_login_async(gs_auth))
 
 
 def make_goodsam_auth(username=None, password=None, client_id=None, client_secret=None):
@@ -2071,7 +2108,9 @@ def to_casedate_ddmmyyyy(s: pd.Series) -> pd.Series:
 def to_hour_hh(s: pd.Series) -> pd.Series:
     dt = _parse_datetime_series(s)
     h = dt.dt.hour.astype("Int64").astype(str).replace("<NA>", "")
-    h = h.apply(lambda x: f"{int(x):02d}" if x.isdigit() else (x if len(x)==2 else ""))
+    # pandas 3 gives a real missing value (not the text "<NA>") for a blank time; treat it as blank.
+    h = h.apply(lambda x: (f"{int(x):02d}" if x.isdigit() else (x if len(x) == 2 else ""))
+                if isinstance(x, str) else "")
     return h
 
 

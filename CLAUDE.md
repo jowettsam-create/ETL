@@ -160,7 +160,10 @@ Written next to `--out` (GUIs: next to the `.exe`, or `Documents\GoodSAM_ETL` if
 
 - GoodSAM: `https://goodsamgateway.org/reporting/`; OAuth token at `/oauth/token`
   (override with `GOODSAM_OAUTH_TOKEN_URL`); directory URL override `GOODSAM_RESPONDER_DIR_URL`.
-- **OAuth token failures are deliberately not retried** — repeated failures block the IP for 4 h.
+- **OAuth token failures are deliberately not retried** — repeated failures block the IP for 4 h. The web app
+  also pauses GoodSAM steps for 10 min after a 401/`invalid_client` (lock file in the temp dir, shared by all
+  sessions). `check_goodsam_login()` = one-shot login test (sidebar → Connection check → Test GoodSAM login).
+- `GOODSAM_REPORTING_URL` overrides the reporting base URL (used for testing against a fake server).
 - GoodSAM calls use `ssl=False` (cert verification off; TLS still used).
 - `truststore` is injected at import so `requests` uses the Windows certificate store.
 - Proxy: the GoodSAM fetch tries, in order, `GOODSAM_PROXY` → env/IE proxy → WinHTTP proxy

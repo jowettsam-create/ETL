@@ -51,7 +51,7 @@ import GS2RCAPI as engine  # noqa: E402  (used for the REDCap "next record" look
 
 # Shown on the page so people can check they're running the latest download.
 # **Bump this on every change you push** (date + number for that day).
-APP_VERSION = "2026.11.30-1"
+APP_VERSION = "2026.11.30-2"
 
 # **CHANGE THIS** if the REDCap server moves
 DEFAULT_REDCAP_URL = "https://nswa-redcap.ambulance.nsw.gov.au/redcap/api/"
@@ -196,6 +196,32 @@ def _mask(text: str, creds: dict) -> str:
     return text
 
 
+# After GoodSAM rejects a login, pause GoodSAM steps for a while: repeated failures get the
+# IP blocked by GoodSAM for 4 hours. Stored in a file so it applies to every session on this server.
+LOGIN_LOCK_FILE = os.path.join(tempfile.gettempdir(), "goodsam_etl_login_lock")
+LOGIN_LOCK_MINUTES = 10
+# Only GoodSAM's own rejections count (a proxy refusing the request isn't a failed GoodSAM login).
+LOGIN_FAIL_MARKERS = ("invalid_client", "returned 401", "HTTP 401")
+
+
+def login_locked_for() -> int:
+    """Seconds left on the GoodSAM login pause (0 = not paused)."""
+    try:
+        with open(LOGIN_LOCK_FILE) as fh:
+            until = float(fh.read().strip() or 0)
+    except (OSError, ValueError):
+        return 0
+    return max(0, int(until - time.time()))
+
+
+def lock_goodsam_logins() -> None:
+    try:
+        with open(LOGIN_LOCK_FILE, "w") as fh:
+            fh.write(str(time.time() + LOGIN_LOCK_MINUTES * 60))
+    except OSError:
+        pass
+
+
 def run_engine(args: list[str], creds: dict, label: str) -> tuple[int, str]:
     """Run GS2RCAPI.py with live output. Returns (exit code, full log)."""
     st.markdown(f"**{label}**")
@@ -222,6 +248,8 @@ def run_engine(args: list[str], creds: dict, label: str) -> tuple[int, str]:
         box.code("\n".join(lines[-400:]), language=None)
     proc.wait()
     log = "\n".join(lines)
+    if proc.returncode != 0 and any(m in log for m in LOGIN_FAIL_MARKERS):
+        lock_goodsam_logins()
     if proc.returncode == 0:
         st.success(f"{label}: finished.")
     else:
@@ -555,11 +583,31 @@ with st.sidebar:
         st.caption("Tests whether this computer can reach REDCap and GoodSAM. Sends no real credentials.")
         if st.button("Run connection check", use_container_width=True):
             connection_check(creds.get("rc_url") or DEFAULT_REDCAP_URL)
+        st.caption("Test the GoodSAM login (e.g. a new API client). One attempt, keeps no data.")
+        can_test = bool(creds["gs_user"] and creds["gs_pass"]) and not login_locked_for()
+        if st.button("Test GoodSAM login", use_container_width=True, disabled=not can_test):
+            try:
+                with st.spinner("Logging in to GoodSAM…"):
+                    st.success(engine.check_goodsam_login(creds["gs_user"], creds["gs_pass"]))
+            except RuntimeError as exc:
+                if any(m in str(exc) for m in LOGIN_FAIL_MARKERS):  # GoodSAM said no: pause further attempts
+                    lock_goodsam_logins()
+                    st.error(f"{exc}\n\nGoodSAM steps are paused for {LOGIN_LOCK_MINUTES} minutes "
+                             "to avoid GoodSAM's 4-hour block. Check the credentials meanwhile.")
+                else:
+                    st.error(f"GoodSAM login didn't complete: {exc}")
+            except Exception as exc:  # network problem: not a rejected login
+                st.error(f"Couldn't reach GoodSAM: {exc}")
     st.caption(f"Version {APP_VERSION}")
 
 bypass_proxy_for(creds.get("rc_url", ""))  # in case a different REDCap URL was entered
 
-have_goodsam = bool(creds["gs_user"] and creds["gs_pass"])
+gs_wait = login_locked_for()
+if gs_wait:
+    st.warning(f"GoodSAM rejected a login, so GoodSAM steps are paused for about {gs_wait // 60 + 1} more "
+               "minute(s). Repeated failed logins make GoodSAM block this server for 4 hours. "
+               "Check the GoodSAM username/client ID and password/secret meanwhile.")
+have_goodsam = bool(creds["gs_user"] and creds["gs_pass"]) and not gs_wait
 have_redcap = bool(creds["rc_url"] and creds["rc_token"])
 
 tab_daily, tab_custom, tab_upload = st.tabs(["Daily run", "Custom date range", "Upload a CSV"])
@@ -678,7 +726,7 @@ with tab_upload:
             fh.write(up.getvalue())
         run_engine(upload_args(path), creds, "REDCap upload")
 
-if not (have_goodsam and have_redcap):
+if not gs_wait and not (have_goodsam and have_redcap):
     st.sidebar.warning("Enter GoodSAM and REDCap credentials to enable the buttons.")
 
 show_results()

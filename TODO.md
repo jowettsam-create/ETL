@@ -98,7 +98,16 @@
         as before. Labels now read "Username / Client ID" and "Password / Secret". Basic auth still works.
         Token failures are NOT retried (repeated failures block the IP for 4 h). Tested against a local fake server
         (OAuth, gsk_ auto-detect, Basic, bad secret, missing scope); not yet tested against real GoodSAM.
-  - [ ] Test with the real client, then switch the saved credentials on each computer.
+  - [x] 30 Nov 2026 (app 2026.11.30-2): **🔧 Connection check → Test GoodSAM login** makes one login attempt
+        (API client: gets a token and shows its scopes; legacy: 1-second request, data discarded). Tested
+        against a fake GoodSAM for both login types, right and wrong credentials, plus a full build.
+  - [x] After GoodSAM rejects a login (401 / invalid_client) the app pauses GoodSAM steps for 10 min for
+        every session on that server, so repeated clicks can't trigger the 4-hour IP block.
+  - [x] Replaced deprecated `aiohttp.BasicAuth` with a plain Authorization header (same behaviour).
+  - [ ] Get the real API client from a GoodSAM admin → put client ID in Username and `gsk_…` secret in
+        Password → **Test GoodSAM login** → check the scopes include `reporting:read responders:read`.
+  - [ ] Then switch the saved credentials: PC `%USERPROFILE%\.streamlit\secrets.toml`; Oracle server
+        `sudo rm /etc/goodsam/goodsam.env && sudo bash setup.sh`; desktop GUIs via Save Login.
   - [ ] Client expires (default 12 months) – note the expiry date; admins get an email a week before.
         Secret rotation: old secret works for 24 h.
   - Already fine: TLS 1.2/1.3 (`ssl=False` only skips cert checks); code doesn't use `dev.goodsamgateway`.
