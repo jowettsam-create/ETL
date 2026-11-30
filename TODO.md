@@ -23,9 +23,16 @@
 
 - [ ] **Interim hosting on Oracle Cloud Always Free (Sydney)** – ngrok is blocked by Zscaler on work PCs.
   - Files and click-by-click guide: `deploy/oracle/README.md`; server install: `sudo bash setup.sh`.
-  - [ ] Create account (home region Sydney/Melbourne), VM, open ports 80/443, run setup.sh.
-  - [ ] Connection check from the server: does REDCap accept Oracle's Australian IP?
-  - [ ] Test from a work PC: does Zscaler allow the `*.sslip.io` address? If not, try a proper domain name.
+  - [x] Set up 22–30 Nov 2026: Sydney, VM.Standard.E2.1.Micro (A1 had no capacity), Ubuntu 24.04,
+        public IP 137.23.28.209 → **https://137-23-28-209.sslip.io**. Work PCs can open it (Zscaler allows it).
+  - Connection check from the server: **GoodSAM ✅, REDCap ❌** (bare 403 from REDCap's web server).
+    REDCap blocks cloud servers in general (Streamlit Cloud US and Oracle Sydney), not just overseas ones.
+  - Until then the app auto-switches to **manual import mode** (app 2026.11.30-1): build on the server,
+    import via REDCap's Data Import Tool (DD/MM/YYYY; check "Existing records" = 0).
+  - [ ] Ask the REDCap admins to allow API access from **137.23.28.209** (email text drafted in chat 30 Nov).
+        Consider making the IP **Reserved** first so it can never change.
+  - [ ] If the Data Import Tool rejects a column name, map/drop it (API uploads filter unknown fields; the
+        manual import doesn't).
 
 - [ ] **Self-hosted website on a Raspberry Pi (free, permanent fix for "go to a website and upload").**
   - Sam has an old Pi at home – continue this when home. Check the model (Pi 3 may be slow; 64-bit OS needed for pandas wheels).

@@ -51,7 +51,7 @@ import GS2RCAPI as engine  # noqa: E402  (used for the REDCap "next record" look
 
 # Shown on the page so people can check they're running the latest download.
 # **Bump this on every change you push** (date + number for that day).
-APP_VERSION = "2026.11.22-6"
+APP_VERSION = "2026.11.30-1"
 
 # **CHANGE THIS** if the REDCap server moves
 DEFAULT_REDCAP_URL = "https://nswa-redcap.ambulance.nsw.gov.au/redcap/api/"
@@ -289,6 +289,8 @@ def show_results() -> None:
         return
     st.divider()
     st.subheader(f"Results — {st.session_state.get('last_label', os.path.basename(out_path))}")
+    if st.session_state.get("rc_manual"):
+        st.success(IMPORT_STEPS)
 
     files = output_files(out_path)
     cols = st.columns(max(1, len(files)))
@@ -416,12 +418,52 @@ def confirm_button(key: str, label: str, enabled: bool, prompt: str) -> bool:
     return False
 
 
+def redcap_blocked(exc: Exception) -> bool:
+    """True when REDCap's web server refuses this computer outright (bare HTML 403, not an API reply).
+
+    Happens on cloud servers (REDCap only accepts some networks). The app then switches to
+    manual import mode: build here, import through REDCap's Data Import Tool.
+    """
+    resp = getattr(exc, "response", None)
+    if resp is None or getattr(resp, "status_code", None) != 403:
+        return False
+    return "<html" in (getattr(resp, "text", "") or "")[:500].lower()
+
+
+def manual_daily_run(creds: dict, next_id: int, since: date, save_json: bool) -> None:
+    """Daily run without the REDCap API: build the file for since 00:00 → midnight today (NSW)."""
+    end_dt = now_sydney().replace(hour=0, minute=0, second=0, microsecond=0)
+    start_dt = datetime(since.year, since.month, since.day)
+    if start_dt >= end_dt:
+        st.error("The start day must be before today.")
+        return
+    start_s = start_dt.strftime("%Y-%m-%d %H:%M:%S")
+    end_s = end_dt.strftime("%Y-%m-%d %H:%M:%S")
+    prev_day = end_dt - timedelta(days=1)
+    out_path = os.path.join(workdir(), prev_day.strftime("%y%m%d") + ".csv")
+    st.write(f"Fetching **{start_s} → {end_s}**, record IDs from **{next_id}**")
+    rc, log = run_engine(build_args(out_path, next_id, start_s, end_s, save_json=save_json), creds, "Build")
+    st.session_state.update(last_output=out_path, last_log=log,
+                            last_label=f"{os.path.basename(out_path)} ({start_s} → {end_s})")
+
+
+IMPORT_STEPS = """**Import it into REDCap (website):**
+1. Download **⬇ REDCap import CSV** below.
+2. In REDCap, open the project → **Applications → Data Import Tool**.
+3. Upload the file, set **Date format** to **DD/MM/YYYY**, and click **Upload File**.
+4. On the check page, **"Existing records" must be 0** — if it isn't, the record ID was wrong: stop and rebuild
+   with the right one. Then click **Import Data**."""
+
+
 def daily_run(creds: dict, dry_run: bool, save_json: bool) -> None:
     """What the LITE app's button does. Returns early (never st.stop) so the other tabs still render."""
     try:
         with st.spinner("Asking REDCap for the latest record…"):
             ctx = engine.get_latest_record_context(creds["rc_url"], creds["rc_token"], verify=True)
     except Exception as exc:
+        if redcap_blocked(exc):
+            st.session_state.rc_manual = True
+            st.rerun()
         st.error(f"Could not read the latest record from REDCap: {describe_error(exc)}")
         return
 
@@ -529,12 +571,34 @@ with tab_daily:
     with st.expander("Advanced"):
         save_json_daily = st.toggle("Keep raw GoodSAM API JSON (debugging only, contains PHI)", key="daily_json")
 
-    can_run = have_goodsam and have_redcap
+    if "rc_manual" not in st.session_state:
+        st.session_state.rc_manual = setting("REDCAP_MANUAL") == "1"
+
+    if st.session_state.rc_manual:
+        st.info("**Manual import mode.** REDCap's API doesn't accept connections from this server yet, so the "
+                "app builds the file here and you import it through the REDCap website.")
+        m1, m2 = st.columns(2)
+        manual_next = m1.number_input("Next record ID (highest record ID in REDCap + 1)", min_value=1, step=1,
+                                      value=None, placeholder="e.g. 10889", key="manual_next_id")
+        manual_since = m2.date_input("Fetch from (the day after the last uploaded day)",
+                                     value=now_sydney().date() - timedelta(days=1), format="DD/MM/YYYY",
+                                     key="manual_since")
+        st.caption("Find the highest record ID in REDCap under Record Status Dashboard (or Add / Edit Records).")
+        if st.button("▶ Build file for REDCap import", type="primary", use_container_width=True,
+                     disabled=not (have_goodsam and manual_next), key="manual_build"):
+            manual_daily_run(creds, int(manual_next), manual_since, save_json_daily)
+        if have_redcap and st.button("Try the REDCap API again", key="manual_retry"):
+            st.session_state.rc_manual = False
+            st.rerun()
+
+    can_run = have_goodsam and have_redcap and not st.session_state.rc_manual
     go_col, test_col = st.columns(2)
-    go = go_col.button("▶ Build + upload latest", type="primary", disabled=not can_run,
-                       use_container_width=True, key="daily_go")
-    test = test_col.button("🔍 Build only (test, no upload)", disabled=not can_run,
-                           use_container_width=True, key="daily_test")
+    go = test = False
+    if not st.session_state.rc_manual:
+        go = go_col.button("▶ Build + upload latest", type="primary", disabled=not can_run,
+                           use_container_width=True, key="daily_go")
+        test = test_col.button("🔍 Build only (test, no upload)", disabled=not can_run,
+                               use_container_width=True, key="daily_test")
     if go or test:
         daily_run(creds, dry_run=test, save_json=save_json_daily)
 

@@ -127,6 +127,9 @@ in the sidebar for that session only. Set `APP_PASSWORD` whenever others reach i
 - REDCap is always reached **directly**: `bypass_proxy_for()` adds its host to `NO_PROXY` (inherited by the engine
   subprocess). With `HTTPS_PROXY` set, the NSW Health proxy answers REDCap with a bare "403 Forbidden" page.
   `REDCAP_USE_PROXY=1` turns this off.
+- **Manual import mode:** if REDCap's web server refuses the API with a bare HTML 403 (`redcap_blocked()`), Daily run
+  switches to building the file only (user enters next record ID + start day) and shows Data Import Tool steps.
+  `REDCAP_MANUAL=1` starts in that mode. REDCap blocks cloud servers (Streamlit Cloud, Oracle Sydney).
 - Never use `st.stop()` inside a tab — it stops the whole script and hides the other tabs.
 - "Now" is NSW time (`Australia/Sydney`) regardless of the server's timezone.
 - **Streamlit Community Cloud doesn't work**: REDCap rejects its (US) servers. `on_streamlit_cloud()` still makes
