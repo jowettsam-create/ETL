@@ -108,7 +108,9 @@
         Password → **Test GoodSAM login** → check the scopes include `reporting:read responders:read`.
   - [ ] Then switch the saved credentials: PC `%USERPROFILE%\.streamlit\secrets.toml`; Oracle server
         `sudo rm /etc/goodsam/goodsam.env && sudo bash setup.sh`; desktop GUIs via Save Login.
-  - [ ] Client expires (default 12 months) – note the expiry date; admins get an email a week before.
+  - [x] API client **"GoodSAM to Redcap ETL"** created 30 Nov 2026 (Reporting: Read, Responders: Read, rest None),
+        **expires ~30 Nov 2028 (24 months)**. Admins get an email a week before. Renew/rotate before then:
+        the old secret keeps working for 24 h after rotation.
         Secret rotation: old secret works for 24 h.
   - Already fine: TLS 1.2/1.3 (`ssl=False` only skips cert checks); code doesn't use `dev.goodsamgateway`.
 
