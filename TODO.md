@@ -107,8 +107,9 @@
   - [x] Tested with the real client on Sam's PC 30 Nov 2026: login accepted, scopes `reporting:read responders:read`,
         Build only (test) ran normally (no new alerts that day – upload already done).
   - [x] Sam's PC switched to the API client (`%USERPROFILE%\.streamlit\secrets.toml`).
-  - [ ] Oracle server: `sudo bash /opt/goodsam-etl/deploy/oracle/update.sh`, then
-        `sudo rm /etc/goodsam/goodsam.env && sudo bash setup.sh` with the client ID/secret.
+  - [x] Oracle server updated to 2026.11.30-2 and switched to the API client (30 Nov 2026); login test OK.
+        Note: the **client ID starts with `gsc_`** (26 chars) and the secret with `gsk_`. A different `9Hnh…`
+        value from GoodSAM's screen was pasted first by mistake → `invalid_client`.
   - [ ] Desktop GUIs (if still used): client ID in Username, secret in Password → Save Login.
   - [ ] When nothing uses it any more, ask GoodSAM whether to retire the legacy API username/password.
   - [x] API client **"GoodSAM to Redcap ETL"** created 30 Nov 2026 (Reporting: Read, Responders: Read, rest None),
