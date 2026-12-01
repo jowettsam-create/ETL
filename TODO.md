@@ -88,7 +88,7 @@
 - [ ] **Switch GoodSAM login to an OAuth 2.0 API client** (GoodSAM release email, 17 Nov 2026). Do alongside the proxy fix
       and ship in the same release.
   - Legacy username/password still works for now, but GoodSAM recommends one API client per system.
-  - [ ] Ask a GoodSAM system admin to create a client: Manage → Integrations → API. Access: **Read** on
+  - [x] Create a client (Sam, as GoodSAM admin): Manage → Integrations → API. Access: **Read** on
         **Reporting** and **Responders**, None on everything else. Save the secret immediately (shown once).
   - [x] Got the OAuth docs: `POST /oauth/token`, `grant_type=client_credentials`, client id/secret as Basic,
         returns `gsat_...` Bearer token valid 1 h. Scopes needed: `reporting:read`, `responders:read`.
@@ -104,14 +104,17 @@
   - [x] After GoodSAM rejects a login (401 / invalid_client) the app pauses GoodSAM steps for 10 min for
         every session on that server, so repeated clicks can't trigger the 4-hour IP block.
   - [x] Replaced deprecated `aiohttp.BasicAuth` with a plain Authorization header (same behaviour).
-  - [ ] Get the real API client from a GoodSAM admin → put client ID in Username and `gsk_…` secret in
-        Password → **Test GoodSAM login** → check the scopes include `reporting:read responders:read`.
-  - [ ] Then switch the saved credentials: PC `%USERPROFILE%\.streamlit\secrets.toml`; Oracle server
-        `sudo rm /etc/goodsam/goodsam.env && sudo bash setup.sh`; desktop GUIs via Save Login.
+  - [x] Tested with the real client on Sam's PC 30 Nov 2026: login accepted, scopes `reporting:read responders:read`,
+        Build only (test) ran normally (no new alerts that day – upload already done).
+  - [x] Sam's PC switched to the API client (`%USERPROFILE%\.streamlit\secrets.toml`).
+  - [x] Oracle server updated to 2026.11.30-2 and switched to the API client (30 Nov 2026); login test OK.
+        Note: the **client ID starts with `gsc_`** (26 chars) and the secret with `gsk_`. A different `9Hnh…`
+        value from GoodSAM's screen was pasted first by mistake → `invalid_client`.
+  - [ ] Desktop GUIs (if still used): client ID in Username, secret in Password → Save Login.
+  - [ ] When nothing uses it any more, ask GoodSAM whether to retire the legacy API username/password.
   - [x] API client **"GoodSAM to Redcap ETL"** created 30 Nov 2026 (Reporting: Read, Responders: Read, rest None),
         **expires ~30 Nov 2028 (24 months)**. Admins get an email a week before. Renew/rotate before then:
         the old secret keeps working for 24 h after rotation.
-        Secret rotation: old secret works for 24 h.
   - Already fine: TLS 1.2/1.3 (`ssl=False` only skips cert checks); code doesn't use `dev.goodsamgateway`.
 
 ## Next up (after connection issue is sorted)
