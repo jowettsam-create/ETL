@@ -22,6 +22,7 @@ Current work and open problems are tracked in `TODO.md` — read it first.
 |---|---|
 | `GS2RCAPI.py` | Core engine (~3,250 lines): fetch, transform, write CSV, upload. Also importable — the GUIs call `main()` directly when frozen. |
 | `GS2RCAPI_GUI.py` | "ADV" GUI (Tkinter): API or CSV input, date pickers, manual Build / Upload, welfare list, master list copy. |
+| `run_daily.py` | **Headless daily run** for a scheduler (cron / Task Scheduler / container job): same steps as the LITE button; creds from env vars; lock file; dated welfare copy; deletes output CSVs older than 14 days; exit codes 0 ok / 1 config / 2 REDCap or build / 3 upload / 4 already running. |
 | `app.py` | **Streamlit web app** — stopgap replacement for both GUIs on PCs that can no longer run the `.exe`. Runs `GS2RCAPI.py` as a subprocess, credentials via env vars. |
 | `HOSTING.md` | **For IT:** what's needed to host the web app (network, secrets, Docker, access). |
 | `Dockerfile`, `.dockerignore` | Container build for the web app (tested: non-root, health check, no data/secrets in image). |

@@ -14,7 +14,7 @@ WORKDIR /app
 COPY requirements.txt requirements-app.txt ./
 RUN pip install -r requirements-app.txt
 
-COPY GS2RCAPI.py app.py ./
+COPY GS2RCAPI.py app.py run_daily.py ./
 COPY .streamlit/config.toml .streamlit/config.toml
 
 # Run as a normal user, not root.

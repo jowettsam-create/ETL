@@ -21,7 +21,9 @@ keyring>=23.0.0
 # Build tool
 PyInstaller>=5.0.0
 
-# Timezone support (for Python < 3.9)
-# tzdata is automatically installed on Python 3.9+ on Windows
+# Timezone data for Australia/Sydney. Windows (and slim Linux images) don't ship it,
+# so without this the 'today' window falls back to the computer's own clock.
+tzdata
+
 # backports.zoneinfo is only needed for Python 3.8 and earlier
 backports.zoneinfo>=0.2.1; python_version < '3.9'
