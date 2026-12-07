@@ -22,6 +22,7 @@ Current work and open problems are tracked in `TODO.md` — read it first.
 |---|---|
 | `GS2RCAPI.py` | Core engine (~3,250 lines): fetch, transform, write CSV, upload. Also importable — the GUIs call `main()` directly when frozen. |
 | `GS2RCAPI_GUI.py` | "ADV" GUI (Tkinter): API or CSV input, date pickers, manual Build / Upload, welfare list, master list copy. |
+| `run_daily.py` | **Headless daily run** for a scheduler (cron / Task Scheduler / container job): same steps as the LITE button; creds from env vars; lock file; dated welfare copy; deletes output CSVs older than 14 days; exit codes 0 ok / 1 config / 2 REDCap or build / 3 upload / 4 already running. |
 | `app.py` | **Streamlit web app** — stopgap replacement for both GUIs on PCs that can no longer run the `.exe`. Runs `GS2RCAPI.py` as a subprocess, credentials via env vars. |
 | `HOSTING.md` | **For IT:** what's needed to host the web app (network, secrets, Docker, access). |
 | `Dockerfile`, `.dockerignore` | Container build for the web app (tested: non-root, health check, no data/secrets in image). |
@@ -175,8 +176,9 @@ Written next to `--out` (GUIs: next to the `.exe`, or `Documents\GoodSAM_ETL` if
 - `asyncio.run()` is used inside `main()`; GUIs run it on a worker thread.
 - When frozen, GUIs call `BUILDER.main()` in-process with `sys.argv` swapped and stdout captured, so output
   appears only when the step finishes. Unfrozen, they run `GS2RCAPI.py` as a subprocess and stream it.
-- The GUIs echo the full command line to the console, **including the password and REDCap token**
-  (open item in `TODO.md`).
+- The GUIs show the command line in their console with secrets masked (`mask_secret_args()`); when they run the
+  engine as a subprocess, secrets go via env vars (`secrets_to_env()`), not argv. They delete their own output
+  files older than 14 days on start-up (`cleanup_old_outputs()`); raw API JSON is off by default.
 - `GS2RCAPI_GUI.py` contains an unused "basic" tab code path (`basic_*` functions). Its
   `basic_run_auto_pipeline()` checks the return value of `_basic_run_cli()`, which returns `None`,
   so it would stop after starting the build. Use the LITE GUI for the automated run.

@@ -2066,6 +2066,66 @@ def upload_csv_to_redcap(csv_path: Path, args) -> None:
     sys.exit(0)
 
 
+# ============================================================
+# HELPERS FOR THE DESKTOP GUIs (keep secrets out of consoles and process lists)
+# ============================================================
+SECRET_ARG_ENV = {"--password": "GOODSAM_PASSWORD", "--redcap-token": "REDCAP_API_TOKEN",
+                  "--client-secret": "GOODSAM_CLIENT_SECRET"}
+
+
+def mask_secret_args(argv):
+    """Copy of argv with the value after --password / --redcap-token / --client-secret replaced by ********."""
+    out, hide = [], False
+    for a in argv:
+        out.append("********" if hide else a)
+        hide = a in SECRET_ARG_ENV
+    return out
+
+
+def secrets_to_env(argv, env=None):
+    """
+    Move secret values out of argv into environment variables (which main() reads as defaults),
+    so they don't appear in the process list. Returns (argv_without_secrets, env).
+    """
+    env = dict(os.environ if env is None else env)
+    clean, i = [], 0
+    while i < len(argv):
+        if argv[i] in SECRET_ARG_ENV and i + 1 < len(argv):
+            env[SECRET_ARG_ENV[argv[i]]] = argv[i + 1]
+            i += 2
+            continue
+        clean.append(argv[i])
+        i += 1
+    return clean, env
+
+
+_OUTPUT_NAME_RE = re.compile(r"^(\d{6}(-\d{6})?(_master_responder_list|_welreq_followup)?\.csv|welreq_followup\.csv)$")
+
+
+def cleanup_old_outputs(folder, days=14):
+    """
+    Delete this program's own output files older than `days` in `folder` (and its _debug JSON).
+    Only names the program creates are touched (yymmdd.csv, *_master_responder_list.csv, welfare lists,
+    _debug/*.json); other files are left alone. Returns the number of files removed.
+    """
+    if not folder or days <= 0 or not os.path.isdir(folder):
+        return 0
+    cutoff = datetime.now().timestamp() - days * 86400
+    removed = 0
+    candidates = [os.path.join(folder, n) for n in os.listdir(folder) if _OUTPUT_NAME_RE.match(n)]
+    dbg = os.path.join(folder, "_debug")
+    if os.path.isdir(dbg):
+        candidates += [os.path.join(dbg, n) for n in os.listdir(dbg) if n.endswith(".json")]
+    for path in candidates:
+        try:
+            if os.path.isfile(path) and os.path.getmtime(path) < cutoff:
+                os.remove(path)
+                removed += 1
+        except OSError:
+            pass
+    return removed
+
+
 def _parse_datetime_series(series: pd.Series) -> pd.Series:
     if series is None:
         return pd.Series(dtype="datetime64[ns]")
@@ -2248,11 +2308,14 @@ def main():
     # Resolve output path to absolute, then get parent for debug dir
     out_path = Path(args.out).resolve()
     debug_dir = out_path.parent / "_debug"
-    try:
-        debug_dir.mkdir(parents=True, exist_ok=True)
-    except (PermissionError, OSError) as e:
-        safe_print(f"⚠️  Warning: Cannot create debug directory ({e}). Debug files will be skipped.")
-        debug_dir = None
+    if args.no_save_api_json:
+        debug_dir = None  # nothing will be saved, so don't create the folder
+    else:
+        try:
+            debug_dir.mkdir(parents=True, exist_ok=True)
+        except (PermissionError, OSError) as e:
+            safe_print(f"⚠️  Warning: Cannot create debug directory ({e}). Debug files will be skipped.")
+            debug_dir = None
 
     # ============================================================
     # FETCH DATA - either from API or CSV

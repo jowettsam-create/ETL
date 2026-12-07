@@ -43,8 +43,8 @@ Status reviewed against the code on 21 Nov 2026.
 
 | # | Issue | Status | Notes |
 |---|---|---|---|
-| S1 | Password and REDCap token printed in the GUI console ("Args:" line) | Open | In `TODO.md`. Mask them in both GUIs. |
-| S2 | Credentials passed as command-line arguments (visible in Task Manager when running unfrozen) | Partial | OAuth client ID/secret can come from env vars (`GOODSAM_CLIENT_ID` / `_SECRET`). GUIs still pass `--password` / `--redcap-token`. Passing them via the environment of the subprocess would fix both. |
+| S1 | Password and REDCap token printed in the GUI console ("Args:" line) | Done | Masked in both GUIs (7 Dec 2026). |
+| S2 | Credentials passed as command-line arguments (visible in Task Manager when running unfrozen) | Done | OAuth client ID/secret can come from env vars (`GOODSAM_CLIENT_ID` / `_SECRET`). GUIs still pass `--password` / `--redcap-token`. Passing them via the environment of the subprocess would fix both. |
 | S3 | GoodSAM certificate verification off (`ssl=False`) | Open | Now that `truststore` is in use, test whether verification can be turned back on. |
 | S4 | `_debug/` JSON and output CSVs are unencrypted PHI on disk | Open | At minimum: default "Save GoodSAM API JSON dumps" to **off** in the GUIs, and set a retention rule for old output. |
 

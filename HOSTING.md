@@ -88,6 +88,38 @@ in its environment.
 **Updating:** pull the `main` branch of the GitHub repository, rebuild/restart. The page shows the app
 version under the title.
 
+## Running it automatically (scheduled, no web page)
+
+`run_daily.py` does what the LITE app's button does, with no screen: reads the last REDCap record,
+fetches everything since from GoodSAM up to midnight (NSW time), builds the file and uploads it.
+Credentials come from the same environment variables as above.
+
+```bash
+python3 run_daily.py --out-dir /srv/goodsam/output            # full run
+python3 run_daily.py --out-dir /srv/goodsam/output --no-upload  # test: build only
+```
+
+- **Exit codes:** `0` done (incl. nothing new) · `1` configuration · `2` REDCap read or build failed ·
+  `3` upload failed · `4` another run still in progress. Alert on anything but 0.
+- **Welfare requests:** the log has a line `WELFARE REQUESTS: n (record IDs: …)` and a dated
+  `yymmdd_welreq_followup.csv` is kept, for whoever does follow-up.
+- A lock file stops two runs overlapping; output CSVs older than 14 days are deleted (`--keep-days`).
+- Log: counts and record IDs only. Have the scheduler keep it.
+
+Examples (pick a time after midnight, e.g. 02:30):
+```bash
+# Linux cron (credentials in a root-only env file)
+30 2 * * *  set -a; . /etc/goodsam/goodsam.env; set +a; cd /opt/goodsam-etl && python3 run_daily.py --out-dir /srv/goodsam/output >> /var/log/goodsam_daily.log 2>&1
+
+# Docker (same image as the web app)
+docker run --rm --env-file goodsam.env -v /srv/goodsam/output:/app/output goodsam-etl python run_daily.py --out-dir /app/output
+```
+```bat
+REM Windows Task Scheduler action (credentials as system/user environment variables or set by a wrapper)
+cmd /c "cd /d C:\GoodSAM\ETL && python run_daily.py --out-dir D:\GoodSAM\output >> D:\GoodSAM\daily.log 2>&1"
+```
+For Docker, the mounted output folder must be writable by the container's non-root user (`appuser`).
+
 ## Access
 
 - **Now:** one shared `APP_PASSWORD`. There are no individual accounts and no record of who pressed
@@ -111,11 +143,8 @@ version under the title.
 
 ## Operational notes
 
-- **One daily run at a time.** The app doesn't lock, so two people pressing **Daily run** together could
-  upload the same day twice. Agree who does it, or schedule it (below).
-- **Possible next step: run it on a schedule.** The upload could run automatically each night (cron /
-  Task Scheduler) with only the welfare list needing a person. That would need a small headless script;
-  the logic already exists.
+- **One daily run at a time.** The web app doesn't lock, so two people pressing **Daily run** together
+  could upload the same day twice. Agree who does it, or use the scheduled run (`run_daily.py` locks).
 - If GoodSAM login fails repeatedly, GoodSAM blocks the IP for 4 hours. The app deliberately doesn't
   retry logins.
 
@@ -124,6 +153,7 @@ version under the title.
 | File | Purpose |
 |---|---|
 | `app.py` | The web app |
+| `run_daily.py` | Scheduled daily run (no web page) |
 | `GS2RCAPI.py` | The processing engine (also usable from the command line) |
 | `requirements.txt`, `requirements-app.txt` | Python packages |
 | `Dockerfile`, `.dockerignore` | Container build |
