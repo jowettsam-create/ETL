@@ -1,6 +1,10 @@
 # GoodSAM ETL – To-do list
 
 ## In progress
+- **Current workaround (Dec 2026):** staff run the desktop app on their work PCs connected to a **mobile phone
+  hotspot**, so traffic avoids the NSW network/Zscaler. Works, but to be replaced by the short-term IT change
+  (Zscaler exception for `goodsamgateway.org`, REDCap direct). The web app, ngrok sharing and the Oracle copy are
+  **prototypes** offered to eHealth as suggestions; ngrok isn't used (blocked on work PCs).
 - [ ] **Streamlit web app (`app.py`) – stopgap for PCs that can't run the exe.**
   - Found 21 Nov 2026 (Connection check in the app):
     - **Streamlit Community Cloud** (US servers): GoodSAM ✅, REDCap ❌ – REDCap's own server returns a bare
