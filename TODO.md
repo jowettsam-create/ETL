@@ -125,4 +125,4 @@
   - [x] REDCap `rule` is a text box, so the raw name is fine (confirmed 22 Nov 2026).
   - Older records: not backfilled (decided 22 Nov 2026) – only new uploads get `rule`.
 
-- [ ] **Hide the password and token in the console.** The "Args:" line prints the GoodSAM password (and the REDCap token on upload) in plain text. Mask them in both GUIs.
+- [x] **Hide the password and token in the console.** Done 7 Dec 2026: both GUIs mask them (`mask_secret_args()`) and pass them to the engine subprocess as env vars (`secrets_to_env()`). Also: raw JSON off by default, own output files older than 14 days deleted on start-up, `_debug` only created when JSON is saved.

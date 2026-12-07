@@ -63,6 +63,11 @@ def _resolve_output_dir() -> str:
 
 
 DEFAULT_OUTPUT_DIR = _resolve_output_dir()
+# Output files hold personal data: remove this program's own files older than 14 days.
+try:
+    _OLD_FILES_REMOVED = BUILDER.cleanup_old_outputs(DEFAULT_OUTPUT_DIR, days=14)
+except Exception:
+    _OLD_FILES_REMOVED = 0
 LAST_OUTPUT_PATH = ""
 
 
@@ -262,7 +267,7 @@ def _run_cli(argv, mode_label, after_success=None, after_failure=None, notify=Tr
     Note: This returns immediately - use after_success/after_failure callbacks for sequential operations.
     """
     text_status.insert(tk.END, f"=== {mode_label} ===\n")
-    text_status.insert(tk.END, f"Args: {' '.join(argv[1:])}\n\n")
+    text_status.insert(tk.END, f"Args: {' '.join(BUILDER.mask_secret_args(argv[1:]))}\n\n")
     text_status.see(tk.END)
 
     # Create a queue for thread communication
@@ -301,11 +306,13 @@ def _run_cli(argv, mode_label, after_success=None, after_failure=None, notify=Tr
                     msg_queue.put(("error", err_text))
                 msg_queue.put(("done", retcode))
             else:
-                cmd = [sys.executable, SCRIPT_PATH] + argv[1:]
+                # Secrets go to the child process as environment variables, not on its command line
+                clean_argv, child_env = BUILDER.secrets_to_env(argv[1:])
+                cmd = [sys.executable, SCRIPT_PATH] + clean_argv
                 msg_queue.put(("output", f"Running: {' '.join(cmd)}\n"))
 
                 # Stream output line by line
-                process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=child_env)
 
                 # Read stdout
                 for line in process.stdout:
@@ -615,7 +622,7 @@ ttk.Button(
     command=lambda: save_login(ent_user.get(), ent_pass.get())
 ).grid(row=2, column=1, sticky="e", padx=4, pady=(6, 2))
 
-var_save_api_json = tk.BooleanVar(value=True)
+var_save_api_json = tk.BooleanVar(value=False)  # raw API JSON holds personal data: off by default
 ttk.Checkbutton(
     left_api,
     text="Save GoodSAM API JSON dumps",
