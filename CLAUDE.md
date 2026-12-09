@@ -141,8 +141,11 @@ in the sidebar for that session only. Set `APP_PASSWORD` whenever others reach i
 ```bash
 python build_release.py --version 2026.11.21
 ```
-`--skip-deps` skips the pip check; `--skip-build` re-packages existing `dist/*.exe`. Output goes to
-`release/` (folder + zip). Executables are `--onefile --noconsole` and bundle `GS2RCAPI.py`.
+`--skip-deps` skips the pip check; `--skip-build` re-packages existing builds. Output goes to `release/`
+(folder + zip). Default is **one folder per app** (`GS2RC-LITE\GS2RC-LITE.exe` + `_internal\`): one-file builds
+unpacked ~530 files to a temp folder on every launch and antivirus on managed PCs scanned them each time, so the
+apps took ~5 minutes to open. `--onefile` still gives the old single .exe. Run it with the Python you want
+(`py build_release.py …` works; PyInstaller is called via `sys.executable`).
 
 Users must right-click the zip → Properties → **Unblock** before extracting, or SmartScreen blocks the exe.
 

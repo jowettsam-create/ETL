@@ -91,24 +91,39 @@ def install_dependencies() -> None:
         print("[INFO] All required dependencies are already installed.")
 
 
-def build_executable(script_name: str, exe_name: str) -> Path:
-    """Invoke PyInstaller to build a single executable."""
+# Packages pulled in indirectly that the apps never use: leaving them out makes the build smaller and faster.
+EXCLUDE_MODULES = ["matplotlib", "IPython", "pytest", "streamlit", "PIL", "scipy", "notebook", "jupyter_client"]
+
+
+def build_executable(script_name: str, exe_name: str, onefile: bool = False) -> Path:
+    """
+    Invoke PyInstaller for one app.
+
+    Default is a one-folder build (dist/<name>/<name>.exe + _internal/). One-file builds unpack ~100 MB
+    to a temp folder on EVERY launch, and on managed PCs antivirus then scans every unpacked file,
+    which made the apps take minutes to open. One-folder builds start in seconds.
+    """
     add_data_sep = ";" if os.name == "nt" else ":"
     add_data = f"{GS2RCAPI}{add_data_sep}."
     cmd = [
         sys.executable,  # the Python running this script (works with "py" on Windows)
         "-m",
         "PyInstaller",
+        "--noconfirm",
+        "--clean",
         "--noconsole",
-        "--onefile",
+        "--onefile" if onefile else "--onedir",
         "--name",
         exe_name,
         "--add-data",
         add_data,
-        script_name,
     ]
+    for mod in EXCLUDE_MODULES:
+        cmd += ["--exclude-module", mod]
+    cmd.append(script_name)
     run(cmd)
-    exe_path = DIST_DIR / f"{exe_name}.exe" if os.name == "nt" else DIST_DIR / exe_name
+    exe_file = f"{exe_name}.exe" if os.name == "nt" else exe_name
+    exe_path = DIST_DIR / exe_file if onefile else DIST_DIR / exe_name / exe_file
     if not exe_path.exists():
         raise FileNotFoundError(f"Expected executable was not created: {exe_path}")
     return exe_path
@@ -139,6 +154,11 @@ def main() -> None:
         help="Skip dependency checking and installation.",
     )
     parser.add_argument(
+        "--onefile",
+        action="store_true",
+        help="Old style: single .exe per app (slow to start on managed PCs). Default is one folder per app.",
+    )
+    parser.add_argument(
         "--output-dir",
         default=str(RELEASE_ROOT),
         help="Directory where the release folder/zip should be created.",
@@ -161,19 +181,23 @@ def main() -> None:
 
     if not args.skip_build:
         print("[INFO] Building executables via PyInstaller…")
-        build_executable("GS2RCAPI_GUI_Lite.py", "GS2RC-LITE")
-        build_executable("GS2RCAPI_GUI.py", "GS2RC-ADV")
+        build_executable("GS2RCAPI_GUI_Lite.py", "GS2RC-LITE", onefile=args.onefile)
+        build_executable("GS2RCAPI_GUI.py", "GS2RC-ADV", onefile=args.onefile)
     else:
         print("[INFO] Skipping PyInstaller build (using existing dist/ contents).")
 
-    exe_files = [
-        DIST_DIR / ("GS2RC-LITE.exe" if os.name == "nt" else "GS2RC-LITE"),
-        DIST_DIR / ("GS2RC-ADV.exe" if os.name == "nt" else "GS2RC-ADV"),
-    ]
-    for exe in exe_files:
-        if not exe.exists():
-            raise FileNotFoundError(f"Executable missing: {exe} (build step skipped?)")
-        shutil.copy2(exe, release_dir / exe.name)
+    for name in ("GS2RC-LITE", "GS2RC-ADV"):
+        exe_file = f"{name}.exe" if os.name == "nt" else name
+        if args.onefile:
+            src = DIST_DIR / exe_file
+            if not src.exists():
+                raise FileNotFoundError(f"Executable missing: {src} (build step skipped?)")
+            shutil.copy2(src, release_dir / exe_file)
+        else:
+            src = DIST_DIR / name  # folder: <name>.exe + _internal/
+            if not (src / exe_file).exists():
+                raise FileNotFoundError(f"App folder missing: {src} (build step skipped?)")
+            shutil.copytree(src, release_dir / name)
 
     include_files = [
         "GS2RCAPI.py",
