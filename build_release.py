@@ -96,7 +96,7 @@ def build_executable(script_name: str, exe_name: str) -> Path:
     add_data_sep = ";" if os.name == "nt" else ":"
     add_data = f"{GS2RCAPI}{add_data_sep}."
     cmd = [
-        "python",
+        sys.executable,  # the Python running this script (works with "py" on Windows)
         "-m",
         "PyInstaller",
         "--noconsole",

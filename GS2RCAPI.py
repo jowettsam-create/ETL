@@ -2654,8 +2654,11 @@ def main():
                 collapsed_rows.append(new_row)
 
     base = pd.DataFrame(collapsed_rows).reset_index(drop=True)
+    # Text columns: 'object' in pandas 2, the 'str' dtype in pandas 3. Checking both keeps the same
+    # behaviour on either version (select_dtypes(include=["object"]) is deprecated for str in pandas 3).
     object_cols = [
-        c for c in base.select_dtypes(include=["object"]).columns if c != "_group_alert_ids"
+        c for c in base.columns
+        if c != "_group_alert_ids" and (base[c].dtype == object or pd.api.types.is_string_dtype(base[c]))
     ]
     if object_cols:
         base[object_cols] = base[object_cols].fillna("")
@@ -2714,7 +2717,7 @@ def main():
                         id_map[aid_txt] = []
                     if int(rid) not in id_map[aid_txt]:
                         id_map[aid_txt].append(int(rid))
-    base.drop(columns=["_group_alert_ids"], inplace=True, errors="ignore")
+    base = base.drop(columns=["_group_alert_ids"], errors="ignore")
 
     # ============================================================
     # RESPONDER PROCESSING - BUILD REPEATING INSTRUMENT ROWS
@@ -2739,7 +2742,7 @@ def main():
         k = str(r.get("Integer Alert ID", "")).strip()
         if not k:
             continue
-        r_copy = r.copy()
+        r_copy = r.astype(object)  # mixed types: the row is text, the index is a number
         r_copy["_source_row_idx"] = idx
         groups.setdefault(k, []).append(r_copy)
 

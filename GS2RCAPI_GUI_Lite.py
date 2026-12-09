@@ -18,6 +18,7 @@ import traceback
 import io
 import contextlib
 import threading
+import warnings
 import queue
 from datetime import datetime, timedelta
 
@@ -283,7 +284,8 @@ def _run_cli(argv, mode_label, after_success=None, after_failure=None, notify=Tr
                 try:
                     old_argv = sys.argv
                     sys.argv = argv
-                    with contextlib.redirect_stdout(buf_out), contextlib.redirect_stderr(buf_err):
+                    with contextlib.redirect_stdout(buf_out), contextlib.redirect_stderr(buf_err), warnings.catch_warnings():
+                        warnings.simplefilter("ignore")
                         BUILDER.main()
                 except SystemExit as se:
                     try:
@@ -308,6 +310,8 @@ def _run_cli(argv, mode_label, after_success=None, after_failure=None, notify=Tr
             else:
                 # Secrets go to the child process as environment variables, not on its command line
                 clean_argv, child_env = BUILDER.secrets_to_env(argv[1:])
+                # Library "will change in a future version" notices aren't errors; don't show them as ERRORS
+                child_env.setdefault("PYTHONWARNINGS", "ignore")
                 cmd = [sys.executable, SCRIPT_PATH] + clean_argv
                 msg_queue.put(("output", f"Running: {' '.join(cmd)}\n"))
 
