@@ -8,7 +8,9 @@
   - [ ] Confirm a full LITE **Build + Upload** works on the office network (REDCap upload step).
   - [ ] Ask Ali to confirm the change is permanent (and whether direct or proxy is the approved route).
   - [ ] If direct is approved: optionally skip the proxy attempt (saves a few seconds).
-  - [ ] Rebuild the .exe from `main` (`py build_release.py --version …`), give it to staff, stop using the hotspot.
+  - [x] Rebuilt from `main` on the work PC (9 Dec). One-file .exe took ~5 min to open (antivirus re-scanned ~530
+        unpacked files every launch); now built as one folder per app (PR #10) and opens quickly – confirmed by Sam.
+  - [ ] Give the new build to staff (unblock zip, keep `_internal` next to the .exe), stop using the hotspot.
   - [ ] Update the eHealth handover PDF (pages 3–4 describe GoodSAM as blocked).
 
 - **Current workaround (Dec 2026):** staff run the desktop app on their work PCs connected to a **mobile phone
