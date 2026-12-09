@@ -1,6 +1,16 @@
 # GoodSAM ETL – To-do list
 
 ## In progress
+- **9 Dec 2026 – GoodSAM reachable from the NSW office network (no hotspot).** On a work PC in the office, a build
+  (ADV, Python 3.15 / `py`) connected to GoodSAM **directly** and got data; the WinHTTP proxy
+  (`apps.swproxy.nswhealth.net:40111`) attempt failed first, then direct worked. Likely an eHealth change after the
+  ticket with Ali (eHealth said the app wasn't using the proxy – Python can't read the PAC file).
+  - [ ] Confirm a full LITE **Build + Upload** works on the office network (REDCap upload step).
+  - [ ] Ask Ali to confirm the change is permanent (and whether direct or proxy is the approved route).
+  - [ ] If direct is approved: optionally skip the proxy attempt (saves a few seconds).
+  - [ ] Rebuild the .exe from `main` (`py build_release.py --version …`), give it to staff, stop using the hotspot.
+  - [ ] Update the eHealth handover PDF (pages 3–4 describe GoodSAM as blocked).
+
 - **Current workaround (Dec 2026):** staff run the desktop app on their work PCs connected to a **mobile phone
   hotspot**, so traffic avoids the NSW network/Zscaler. Works, but to be replaced by the short-term IT change
   (Zscaler exception for `goodsamgateway.org`, REDCap direct). The web app, ngrok sharing and the Oracle copy are
