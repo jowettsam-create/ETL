@@ -62,9 +62,9 @@ FETCH → FILTER → DEDUPLICATE ALERTS → DEDUPLICATE RESPONDERS → BUILD RED
 - **Integer ID is the only link between alerts and responders** — not String ID, not Reference.
 - **Base rows:** `redcap_repeat_instrument` and `redcap_repeat_instance` both blank.
   **Responder rows:** `redcap_repeat_instrument = "responders"`, instance 1..N.
-- **15-occurrence limit** per responder per record (`assign_1`…`assign_15`). Over 15 → keep the first 15
-  by priority (position 1 always kept). Over 15 alert duplicates → split into extra records
-  (`alertref` `12345`, `12345_2`, …).
+- **8-occurrence limit** per responder per record (`assign_1`…`assign_8`, REDCap's limit). Over 8 → drop
+  "Not Seen" alerts first (latest first), then keep the first 8 by priority (position 1 always kept). Over 15
+  alert duplicates → split into extra records (`alertref` `12345`, `12345_2`, …).
 - Clinical fields with value `FALSE` are blanked for REDCap.
 - Phones: `+61` / `61` prefix → `0` (`fix_au_phone()`).
 - Dates out as `dd/mm/yyyy HH:MM:SS`; GoodSAM times are `Australia/Sydney`.

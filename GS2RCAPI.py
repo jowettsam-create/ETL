@@ -3091,20 +3091,37 @@ def main():
             if not rows:
                 continue
 
-            # REDCap limit: only accept up to _9 suffixes (assign_1 through assign_9)
-            # If responder was alerted >9 times, truncate to first 9 occurrences
-            MAX_RESPONDER_OCCURRENCES = 9
+            # REDCap limit: only accept up to _8 suffixes (assign_1 through assign_8)
+            # If responder was alerted >8 times, first drop "Not Seen" alerts (latest first),
+            # then truncate to the first 8 occurrences by priority
+            MAX_RESPONDER_OCCURRENCES = 8
             count = len(rows)
+
+            if count > MAX_RESPONDER_OCCURRENCES:
+                excess = count - MAX_RESPONDER_OCCURRENCES
+                drop_ids = set()
+                for idx in range(len(rows) - 1, -1, -1):
+                    if len(drop_ids) >= excess:
+                        break
+                    row = rows[idx]
+                    if chunk_start > 1 and row.get("_alert_position") == 1:
+                        continue  # keep the baseline alert for split rows
+                    status = str(row.get("gsresp_1", "")).strip().lower().replace(" ", "").replace("_", "")
+                    if status in ("notseen", "unseen"):
+                        drop_ids.add(idx)
+                if drop_ids:
+                    rows = [rw for i, rw in enumerate(rows) if i not in drop_ids]
+                    count = len(rows)
 
             if count > MAX_RESPONDER_OCCURRENCES:
                 # For split rows (chunk_start > 1), ensure position 1 (baseline) is always included
                 if chunk_start > 1:
-                    # Find if position 1 (baseline) is in the first 9 rows
-                    first_9 = rows[:MAX_RESPONDER_OCCURRENCES]
-                    has_pos_1 = any(row.get("_alert_position") == 1 for row in first_9)
+                    # Find if position 1 (baseline) is in the first 8 rows
+                    first_n = rows[:MAX_RESPONDER_OCCURRENCES]
+                    has_pos_1 = any(row.get("_alert_position") == 1 for row in first_n)
 
                     if not has_pos_1:
-                        # Position 1 is not in the first 9, find it and swap with the 9th position
+                        # Position 1 is not in the first 8, find it and swap with the last kept position
                         pos1_row = None
                         pos1_idx = None
                         for idx, row in enumerate(rows):
@@ -3114,10 +3131,10 @@ def main():
                                 break
 
                         if pos1_row is not None:
-                            # Replace the 9th position with position 1 to ensure baseline is included
-                            first_9[MAX_RESPONDER_OCCURRENCES - 1] = pos1_row
+                            # Replace the last kept position with position 1 to ensure baseline is included
+                            first_n[MAX_RESPONDER_OCCURRENCES - 1] = pos1_row
 
-                    rows = first_9
+                    rows = first_n
                 else:
                     # For Row 1, just truncate normally
                     rows = rows[:MAX_RESPONDER_OCCURRENCES]
@@ -3164,7 +3181,7 @@ def main():
             base_row[RESP_DUPLICATE_ACCEPT_COLUMN] = "1" if any(_responder_accepts(rw) for rw in rows) else "0"
 
             # For 2nd, 3rd, etc. alerts to this responder, copy timeline data to suffixed columns
-            # Only goes up to position 9 (assign_9) due to REDCap limit
+            # Only goes up to position 8 (assign_8) due to REDCap limit
             for dup_idx, dup_row in enumerate(rows[1:], start=2):
                 for field in RESPONDER_DUPLICATE_FIELDS:
                     source_col = f"{field}_1"  # Get the _1 field from the duplicate row
