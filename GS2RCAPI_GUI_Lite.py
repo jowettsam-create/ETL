@@ -108,10 +108,10 @@ def copy_master_list_to_clipboard():
             return
         tsv_text = "\n".join(rows)
 
-        r = tk.Tk(); r.withdraw()
-        r.clipboard_clear()
-        r.clipboard_append(tsv_text)
-        r.update(); r.destroy()
+        # Use the main window: a second Tk() destroyed here could close the whole app
+        root.clipboard_clear()
+        root.clipboard_append(tsv_text)
+        root.update_idletasks()
 
         messagebox.showinfo(
             "Copied",
@@ -169,10 +169,10 @@ def copy_welreq_to_clipboard():
             return
 
         text = "\n".join(lines)
-        r = tk.Tk(); r.withdraw()
-        r.clipboard_clear()
-        r.clipboard_append(text)
-        r.update(); r.destroy()
+        # Use the main window: a second Tk() destroyed here could close the whole app
+        root.clipboard_clear()
+        root.clipboard_append(text)
+        root.update_idletasks()
 
         messagebox.showinfo("Copied", f"Copied {len(lines)} welfare request(s) from:\n{path}")
     except Exception as e:
